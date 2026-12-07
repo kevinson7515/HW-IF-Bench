@@ -3,20 +3,35 @@
 # 使用方式：复制为 scripts/env.local.sh（不要提交到 git）并填入你的网关与密钥覆盖项，
 # 或直接通过 .secrets/ 目录下的单行密钥文件自动加载。
 
-# 1. 模型提供方选择：company-deepseek（默认）| company-glm | pangu | pangu92b
+# 1. 模型提供方选择：company-deepseek（默认）| company-glm | company-qwen | company-minimax | pangu | pangu92b
 export DSH_MODEL_PROVIDER="${DSH_MODEL_PROVIDER:-company-deepseek}"
 
 # 2. 各模型 API_KEY 与 BASE_URL（导出环境变量的优先级高于 .secrets/ 文件）
-# 注意：run.sh 默认将 COMPANY_DEEPSEEK_BASE_URL 设为 https://api.deepseek.com/v1，
-# 若你使用的是公司内网/中转网关（如 http://115.120.87.159:8082/v1），请务必显式导出 BASE_URL！
+# 统一 OpenAI-compatible 网关覆盖（glm-5.3-flash / qwen3.8-flash / MiniMax-M3 / deepseek 均可复用）：
+# export COMPANY_GATEWAY_BASE_URL="http://YOUR_GATEWAY_HOST:PORT/v1"
+# export COMPANY_GATEWAY_API_KEY="sk-..."
+
+# 也可按模型单独覆盖 BASE_URL / API_KEY / CONTEXT_WINDOW / MAX_TOKENS：
 # export COMPANY_DEEPSEEK_BASE_URL="https://api.deepseek.com/v1"
 # export COMPANY_DEEPSEEK_API_KEY="sk-..."
+# export COMPANY_GLM_BASE_URL="http://YOUR_GATEWAY_HOST:PORT/v1"
+# export COMPANY_GLM_API_KEY="sk-..."
+# export COMPANY_QWEN_BASE_URL="http://YOUR_GATEWAY_HOST:PORT/v1"
+# export COMPANY_QWEN_API_KEY="sk-..."
+# export COMPANY_MINIMAX_BASE_URL="http://YOUR_GATEWAY_HOST:PORT/v1"
+# export COMPANY_MINIMAX_API_KEY="sk-..."
 
-# export COMPANY_GLM_BASE_URL="http://115.120.87.159:8082/v1"
-# export COMPANY_GLM_API_KEY="..."
+# 全局覆盖单个模型的上下文窗口与输出上限（也可在命令行传 --context-window / --max-tokens）：
+# export DSH_MODEL_CONTEXT_WINDOW="131072"
+# export DSH_MODEL_MAX_TOKENS="32768"
 
-# export PANGU_BASE_URL="http://101.245.71.190:9080/v1"
+# 盘古路由（凭证可导出环境变量或放入 .secrets/*.yml）：
+# export PANGU_BASE_URL="http://YOUR_PANGU_HOST:PORT/v1"
 # export PANGU_API_KEY="..."
+# export PANGU92B_BASE_URL="https://YOUR_APIGW_HOST/api/pangu/v1"
+# export PANGU92B_API_KEY="Bearer 后面的真实 Key"
+# export PANGU92B_HW_ID="YOUR_HW_ID"
+# export PANGU92B_APP_KEY="YOUR_HW_APP_KEY"
 
 # 3. 联网检索（Serper）与代码沙箱（E2B）
 # 默认读取 .secrets/serper-api-key 与 .secrets/e2b-api-key；也可在此直接导出覆盖：

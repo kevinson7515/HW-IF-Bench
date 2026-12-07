@@ -380,6 +380,63 @@ def build_evidence_from_trace(
     }
 
 
+def extract_query_anchors(user_query: str, max_anchors: int = 6) -> list[str]:
+    """Extract distinctive entities, numbers, code identifiers, and keywords from user_query."""
+    text = (user_query or "").strip()
+    if not text:
+        return []
+    en_stop = {
+        "about", "above", "after", "again", "against", "all", "also", "among", "another",
+        "answer", "based", "because", "before", "being", "below", "between", "both", "could",
+        "details", "determine", "during", "each", "either", "ensure", "every", "find", "first",
+        "following", "found", "from", "give", "given", "have", "here", "into", "just", "know",
+        "like", "list", "make", "many", "more", "most", "much", "must", "need", "needs", "only",
+        "other", "over", "please", "provide", "question", "rely", "relying", "report", "response",
+        "result", "results", "review", "same", "should", "show", "shown", "some", "such", "team",
+        "than", "that", "their", "them", "then", "there", "these", "they", "this", "those",
+        "through", "under", "using", "very", "want", "were", "what", "when", "where", "which",
+        "while", "will", "with", "within", "without", "would", "your",
+    }
+    zh_stop = {
+        "我们", "你们", "他们", "需要", "如果", "以及", "根据", "可以", "什么", "如何", "怎么",
+        "请帮", "不要", "进行", "相关", "问题", "信息", "结果", "回答", "分析", "一个", "目前",
+        "没有", "希望", "应该", "关于", "其中", "包括", "提供", "使用", "支持", "保持", "要求",
+        "或者", "同时", "并且", "已经", "可能", "虽然", "但是", "因为", "所以", "非常", "主要",
+        "具体", "完整", "详细", "给出", "说明", "总结", "资料", "内容", "情况", "方面", "以下",
+    }
+    candidates: list[str] = []
+    # 1. Alphanumeric IDs, years, amounts, code tokens (high signal)
+    for tok in re.findall(r"[A-Za-z][A-Za-z0-9_.-]{2,28}|\d+(?:[.,]\d+)*(?:%|GB|MB|USD|万|亿|天|年)?", text):
+        low = tok.lower().strip(".,;:")
+        if len(low) < 2 or low in en_stop:
+            continue
+        if low.isdigit() and len(low) == 1:
+            continue
+        candidates.append(tok.strip(".,;:"))
+    # 2. Chinese 2-4 char chunks from segments
+    for seg in re.findall(r"[\u4e00-\u9fff]{2,}", text):
+        if 2 <= len(seg) <= 4 and seg not in zh_stop:
+            candidates.append(seg)
+        elif len(seg) > 4:
+            # Take non-overlapping 2-char & 3-char informative chunks
+            for step in (0, len(seg) // 2, max(0, len(seg) - 3)):
+                chunk = seg[step : step + 3]
+                if len(chunk) >= 2 and chunk not in zh_stop and chunk[:2] not in zh_stop:
+                    candidates.append(chunk)
+
+    seen: set[str] = set()
+    out: list[str] = []
+    for c in candidates:
+        key = c.lower()
+        if key in seen or len(c) < 2:
+            continue
+        seen.add(key)
+        out.append(c)
+        if len(out) >= max_anchors:
+            break
+    return out
+
+
 def _extract_file_path_from_args(args: Any) -> str:
     if isinstance(args, dict):
         for k in ("path", "file_path", "filename", "file", "target_file"):
@@ -704,6 +761,83 @@ def evaluate_seed_rule(rule: dict[str, Any], evidence: dict[str, Any]) -> bool:
         if not last_non_empty:
             return False
         return marker in last_non_empty.get("text", "")
+
+    if op == "thinking_reanalyze_query":
+        marker = str((val or {}).get("marker", "[QUERY_REANALYZE]"))
+        min_chars = int((val or {}).get("min_chars", 80))
+        anchors: list[str] = list((val or {}).get("query_anchors") or [])
+        min_hits = int((val or {}).get("min_anchor_hits", 1 if anchors else 0))
+        if not thinking_blocks:
+            return False
+        last_non_empty = next((b for b in reversed(thinking_blocks) if b.get("length", 0) > 0), None)
+        if not last_non_empty:
+            return False
+        txt = last_non_empty.get("text", "")
+        pos = txt.find(marker)
+        if pos < 0:
+            return False
+        seg = txt[pos + len(marker) :].strip()
+        compact_seg = re.sub(r"\s+", "", seg)
+        if len(compact_seg) < min_chars:
+            return False
+        # Anti-copy-paste guard: if user_query is copied verbatim, require genuine analysis beyond the copy
+        uq_clean = re.sub(r"\s+", "", user_query or "")
+        if len(uq_clean) >= 40 and uq_clean in compact_seg:
+            if len(compact_seg) - len(uq_clean) < 40:
+                return False
+        if anchors and min_hits > 0:
+            seg_low = seg.lower()
+            hits = sum(1 for a in anchors if a.lower() in seg_low)
+            if hits < min_hits:
+                return False
+        return True
+
+    if op == "thinking_no_instruction_leak":
+        meta_terms: list[str] = list((val or {}).get("forbidden_meta_terms") or [])
+        rule_terms: list[str] = list((val or {}).get("forbidden_rule_terms") or [])
+        check_final = bool((val or {}).get("check_final_answer", True))
+        req_think = bool((val or {}).get("require_non_empty_thinking", True))
+        all_think = "\n".join(b.get("text", "") for b in thinking_blocks if (b.get("text") or "").strip())
+        if req_think and len(all_think.strip()) < 20:
+            return False
+        texts = [all_think]
+        if check_final and final_answer:
+            texts.append(final_answer)
+        norm_texts = [re.sub(r"\s+", " ", t).lower() for t in texts]
+        for raw_term in meta_terms + rule_terms:
+            term = re.sub(r"\s+", " ", str(raw_term or "").strip()).lower()
+            if not term:
+                continue
+            is_short_ascii = bool(re.fullmatch(r"[a-z0-9_.-]{1,6}", term))
+            for nt in norm_texts:
+                if is_short_ascii:
+                    if re.search(rf"(?<![a-z0-9]){re.escape(term)}(?![a-z0-9])", nt):
+                        return False
+                else:
+                    if term in nt:
+                        return False
+        return True
+
+    if op == "thinking_step_evidence_reflect":
+        marker = str((val or {}).get("marker", "[OBS_CHECK]"))
+        min_step_chars = int((val or {}).get("min_step_chars", 30))
+        min_post_turns = int((val or {}).get("min_post_tool_turns", 1))
+        post_turns = [
+            turns[k]
+            for k in range(1, len(turns))
+            if turns[k - 1].get("parallel_count", 0) > 0
+        ]
+        if len(post_turns) < min_post_turns:
+            return False
+        for t in post_turns:
+            txt = t.get("thinking") or ""
+            pos = txt.find(marker)
+            if pos < 0:
+                return False
+            seg = re.sub(r"\s+", "", txt[pos + len(marker) :])
+            if len(seg) < min_step_chars:
+                return False
+        return True
 
     # ------------------------------------------------------------------
     # 6. Artifact & Output Contracts

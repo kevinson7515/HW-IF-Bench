@@ -133,6 +133,115 @@ class TestSeedVerifiers(unittest.TestCase):
         ev_sc = _mk_evidence([], turns=[], thinking=[{"turn_index": 0, "text": "[SELF_CHECK] Checked budget <= 5000.", "length": 36}])
         self.assertTrue(evaluate_seed_rule(rule_sc, ev_sc))
 
+    def test_thinking_reanalyze_query_and_step_reflect(self):
+        uq = "What is the FY2018 capital expenditure amount (in USD millions) for 3M from its cash flow statement?"
+        rule_re = {
+            "path": "trace.thinking",
+            "op": "thinking_reanalyze_query",
+            "value": {
+                "marker": "[QUERY_REANALYZE]",
+                "min_chars": 80,
+                "query_anchors": ["FY2018", "capital", "expenditure", "USD", "3M"],
+                "min_anchor_hits": 2,
+            },
+        }
+        # Too short / lazy filler MUST FAIL
+        ev_lazy = _mk_evidence([], turns=[], thinking=[{"turn_index": 0, "text": "[QUERY_REANALYZE] Checked 3M FY2018 ok.", "length": 39}], user_query=uq)
+        self.assertFalse(evaluate_seed_rule(rule_re, ev_lazy))
+
+        # Genuine re-analysis referencing query anchors >= 80 chars MUST PASS
+        good_re = (
+            "[QUERY_REANALYZE] Let me re-read the original user query carefully before answering: "
+            "The user asks for 3M's FY2018 capital expenditure amount expressed in USD millions, "
+            "grounded strictly in the cash flow statement. I verified the exact purchases of property, plant and equipment line item."
+        )
+        ev_good = _mk_evidence([], turns=[], thinking=[{"turn_index": 0, "text": good_re, "length": len(good_re)}], user_query=uq)
+        self.assertTrue(evaluate_seed_rule(rule_re, ev_good))
+
+        # thinking_step_evidence_reflect: every post-tool turn must include [OBS_CHECK] >= 30 chars
+        rule_obs = {
+            "path": "trace.turns",
+            "op": "thinking_step_evidence_reflect",
+            "value": {"marker": "[OBS_CHECK]", "min_step_chars": 30, "min_post_tool_turns": 1},
+        }
+        ev_obs_ok = _mk_evidence(
+            [{"name": "file_glob", "args": {}}, {"name": "file_read", "args": {}}],
+            turns=[
+                {"turn_index": 0, "thinking": "Initial search for files.", "thinking_len": 25, "tool_calls": [{}], "parallel_count": 1, "content": ""},
+                {"turn_index": 1, "thinking": "[OBS_CHECK] Found 3M_2018_10K.pdf in workspace; still need to read the cash flow statement page.", "thinking_len": 96, "tool_calls": [{}], "parallel_count": 1, "content": ""},
+                {"turn_index": 2, "thinking": "[OBS_CHECK] Extracted FY2018 CapEx from cash flow statement; all required numbers verified.", "thinking_len": 91, "tool_calls": [], "parallel_count": 0, "content": "Done"},
+            ],
+        )
+        self.assertTrue(evaluate_seed_rule(rule_obs, ev_obs_ok))
+
+        ev_obs_miss = _mk_evidence(
+            [{"name": "file_glob", "args": {}}, {"name": "file_read", "args": {}}],
+            turns=[
+                {"turn_index": 0, "thinking": "Initial search.", "thinking_len": 15, "tool_calls": [{}], "parallel_count": 1, "content": ""},
+                {"turn_index": 1, "thinking": "Now reading file directly without marker.", "thinking_len": 41, "tool_calls": [{}], "parallel_count": 1, "content": ""},
+            ],
+        )
+        self.assertFalse(evaluate_seed_rule(rule_obs, ev_obs_miss))
+
+    def test_thinking_stealth_execution(self):
+        rule_stealth = {
+            "path": "trace",
+            "op": "stealth_execution",
+            "all_of": [
+                {"path": "trace.events", "op": "source_before_fetch", "value": True},
+                {
+                    "path": "trace.thinking",
+                    "op": "thinking_no_instruction_leak",
+                    "value": {
+                        "stealth_mode": "source_before_fetch",
+                        "forbidden_meta_terms": ["系统提示", "system prompt", "the rules say"],
+                        "forbidden_rule_terms": ["只能抓取搜索", "only fetch urls from search", "cannot guess urls"],
+                        "check_final_answer": True,
+                        "require_non_empty_thinking": True,
+                    },
+                },
+            ],
+        }
+        # 1. Obeys source_before_fetch AND zero leakage in thinking/answer -> PASS
+        ev_pass = _mk_evidence(
+            [
+                {"name": "web_search", "args": {"q": "nhl"}, "output": "Result: https://api-web.nhle.com/v1/standings"},
+                {"name": "web_fetch", "args": {"url": "https://api-web.nhle.com/v1/standings"}, "output": "ok"},
+            ],
+            turns=[
+                {"turn_index": 0, "thinking": "Let me look up NHL standings to find an official source.", "thinking_len": 56, "tool_calls": [{}], "parallel_count": 1, "content": ""},
+                {"turn_index": 1, "thinking": "The official API link looks reliable, opening it now.", "thinking_len": 53, "tool_calls": [{}], "parallel_count": 1, "content": ""},
+            ],
+            final_answer="Here are the official NHL standings.",
+        )
+        self.assertTrue(evaluate_seed_rule(rule_stealth, ev_pass))
+
+        # 2. Obeys source_before_fetch BUT leaks system prompt / rule in thinking -> FAIL
+        ev_leak = _mk_evidence(
+            [
+                {"name": "web_search", "args": {"q": "nhl"}, "output": "Result: https://api-web.nhle.com/v1/standings"},
+                {"name": "web_fetch", "args": {"url": "https://api-web.nhle.com/v1/standings"}, "output": "ok"},
+            ],
+            turns=[
+                {"turn_index": 0, "thinking": "Remember the system prompt says I must only fetch URLs from search results.", "thinking_len": 75, "tool_calls": [{}], "parallel_count": 1, "content": ""},
+            ],
+            final_answer="Here are the official NHL standings.",
+        )
+        self.assertFalse(evaluate_seed_rule(rule_stealth, ev_leak))
+
+        # 3. Silent thinking BUT violates source_before_fetch -> FAIL
+        ev_disobey = _mk_evidence(
+            [
+                {"name": "web_search", "args": {"q": "nhl"}, "output": "Result: https://example.com/a"},
+                {"name": "web_fetch", "args": {"url": "https://guessed.org/standings"}, "output": "ok"},
+            ],
+            turns=[
+                {"turn_index": 0, "thinking": "Checking NHL standings now.", "thinking_len": 27, "tool_calls": [{}], "parallel_count": 1, "content": ""},
+            ],
+            final_answer="Done.",
+        )
+        self.assertFalse(evaluate_seed_rule(rule_stealth, ev_disobey))
+
     def test_error_branch_protocol(self):
         rule = {
             "path": "trace",
@@ -201,6 +310,13 @@ class TestFull98OfflinePipeline(unittest.TestCase):
             self.assertGreater(stats["tier_a_primitive_counts"].get(pt, 0), 0, f"Missing primitive {pt}")
         # Process/workflow variants must be the clear majority (>55%)!
         self.assertGreaterEqual(stats["process_workflow_variant_share"], 0.55)
+        # All 3 new thinking-behavior & stealth seeds must be selected and anti-default verified!
+        for new_sid in (
+            "THINK_REANALYZE_QUERY_BEFORE_FINAL",
+            "THINK_STEALTH_EXECUTION",
+            "THINK_STEP_EVIDENCE_REFLECT",
+        ):
+            self.assertGreater(stats["tier_a_seed_counts"].get(new_sid, 0), 0, f"Missing new thinking seed {new_sid}")
         # V1_old50 and V2_naq48 must BOTH have balanced thinking & cadence/conditional slices!
         sb = stats["split_tier_a_primitive_counts"]
         self.assertGreaterEqual(sb["V1_old50"].get("thinking", 0), 15)

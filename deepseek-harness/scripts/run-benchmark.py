@@ -169,7 +169,7 @@ def relative_parts(relative: str) -> list[str]:
     return parts
 
 
-def copy_verified(source: Path, destination: Path, expected: dict[str, Any]) -> None:
+def copy_verified(source: Path, destination: Path, expected: dict[str, Any], *, fsync: bool = True) -> None:
     destination.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     descriptor = os.open(source, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
     value = hashlib.sha256()
@@ -182,12 +182,14 @@ def copy_verified(source: Path, destination: Path, expected: dict[str, Any]) -> 
                 outgoing.write(chunk)
                 value.update(chunk)
                 size += len(chunk)
-            outgoing.flush()
-            os.fsync(outgoing.fileno())
+            if fsync:
+                outgoing.flush()
+                os.fsync(outgoing.fileno())
         os.chmod(destination, 0o600)
         if size != expected["size"] or value.hexdigest() != expected["sha256"]:
             raise ValueError(f"file changed during recording: {source}")
-        sync_directory(destination.parent)
+        if fsync:
+            sync_directory(destination.parent)
     except BaseException:
         destination.unlink(missing_ok=True)
         raise
@@ -250,9 +252,10 @@ class Workspace:
         total = sum(item.get("size", 0) for item in self.entries.values())
         if total > positive_env("DSH_BENCHMARK_BASELINE_MAX_BYTES", 10 * 1024 ** 3):
             raise ValueError(f"workspace baseline is too large ({total} bytes)")
+        fast_baseline = os.environ.get("DSH_BENCHMARK_FAST_BASELINE", "0") == "1"
         for relative, item in self.entries.items():
             if item["type"] == "file":
-                copy_verified(self.path(relative), self.store / "files" / relative, item)
+                copy_verified(self.path(relative), self.store / "files" / relative, item, fsync=not fast_baseline)
         if not self.matches(self.scan()):
             raise ValueError("workspace changed while its baseline was being saved")
         write_json(self.store / "manifest.json", {"root": str(self.root), "entries": self.entries})

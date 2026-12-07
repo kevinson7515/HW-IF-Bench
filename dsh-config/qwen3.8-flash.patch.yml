@@ -1,0 +1,39 @@
+# High-concurrency config for qwen3.8-flash on OpenAI-compatible gateway.
+# Override contextWindow / maxTokens per run via --context-window / --max-tokens
+# or COMPANY_QWEN_CONTEXT_WINDOW / COMPANY_QWEN_MAX_TOKENS env vars.
+- id: llm-deepseek
+  disabled: true
+
+- id: llm-pi-ai
+  config:
+    providers:
+      company-qwen:
+        displayName: Company Qwen
+        api: openai-completions
+        baseURL: !!js process.env.COMPANY_QWEN_BASE_URL ?? process.env.COMPANY_GATEWAY_BASE_URL ?? 'http://115.120.87.159:8082/v1'
+        apiKeyEnv: COMPANY_QWEN_API_KEY
+        retryPolicy:
+          mode: normal
+          maxRetries: 8
+          backoff:
+            initialDelayMs: 3000
+            maxDelayMs: 60000
+            jitterRatio: 0.25
+        compat:
+          supportsDeveloperRole: false
+          maxTokensField: max_tokens
+        models:
+          - id: qwen3.8-flash
+            name: Qwen 3.8 Flash
+            contextWindow: !!js Number(process.env.DSH_MODEL_CONTEXT_WINDOW ?? process.env.COMPANY_QWEN_CONTEXT_WINDOW ?? 262144)
+            maxTokens: !!js Number(process.env.DSH_MODEL_MAX_TOKENS ?? process.env.COMPANY_QWEN_MAX_TOKENS ?? 32768)
+
+- id: agent-default-model
+  config:
+    provider: company-qwen
+    model: qwen3.8-flash
+
+- id: session-log-deepseek
+  config:
+    enabled: false
+

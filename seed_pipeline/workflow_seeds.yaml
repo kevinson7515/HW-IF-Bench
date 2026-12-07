@@ -294,7 +294,7 @@ seeds:
     primitive_type: invariant
     length_L: null
     requires_web: true
-    conflict_tags: [uses_discover, uses_consume, web_only]
+    conflict_tags: [uses_discover, uses_consume, web_only, source_before_fetch_bound]
     instr_types: [process-discovery, source-policy]
 
   - seed_id: INV_LOCATE_BEFORE_READ
@@ -303,7 +303,7 @@ seeds:
     primitive_type: invariant
     length_L: null
     requires_local_files: true
-    conflict_tags: [uses_discover, uses_consume, local_only]
+    conflict_tags: [uses_discover, uses_consume, local_only, locate_before_read_bound]
     instr_types: [process-staging]
 
   - seed_id: INV_READONLY_BEFORE_WRITE
@@ -454,6 +454,33 @@ seeds:
     tool_family_override: agnostic
     conflict_tags: [thinking_plan_marker]
     instr_types: [thinking-discipline]
+
+  - seed_id: THINK_REANALYZE_QUERY_BEFORE_FINAL
+    slot_pool: [S2_THINK]
+    axis: cognitive_control
+    primitive_type: thinking
+    length_L: null
+    tool_family_override: agnostic
+    conflict_tags: [thinking_final_marker, thinking_budget]
+    instr_types: [thinking-behavior, process-verification]
+
+  - seed_id: THINK_STEALTH_EXECUTION
+    slot_pool: [S2_THINK]
+    axis: cognitive_control
+    primitive_type: thinking
+    length_L: null
+    tool_family_override: agnostic
+    conflict_tags: [stealth_execution]
+    instr_types: [thinking-confidentiality, stealth-execution]
+
+  - seed_id: THINK_STEP_EVIDENCE_REFLECT
+    slot_pool: [S2_THINK]
+    axis: cognitive_control
+    primitive_type: thinking
+    length_L: null
+    tool_family_override: agnostic
+    conflict_tags: [thinking_step_marker, thinking_budget]
+    instr_types: [thinking-behavior, process-verification]
 
   # =========================================================================
   # SHORTCUT INHIBITION (For S2 rotation / Tier B)

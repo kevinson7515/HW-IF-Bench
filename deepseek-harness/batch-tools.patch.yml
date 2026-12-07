@@ -47,6 +47,7 @@
           DSH_E2B_MAX_INPUT_TOTAL_BYTES: !!js process.env.DSH_E2B_MAX_INPUT_TOTAL_BYTES ?? '268435456'
           DSH_E2B_MAX_EXPORT_BYTES: !!js process.env.DSH_ARTIFACT_MAX_FILE_BYTES ?? '104857600'
         cwd: !!js process.env.DSH_BATCH_REPO_ROOT
+        toolCallTimeoutMs: !!js "Number(process.env.DSH_E2B_TOOL_TIMEOUT_MS ?? 180000)"
         failOnStartupError: true
         reconnect:
           enabled: false
@@ -68,10 +69,10 @@
           DSH_VISION_TIMEOUT_SECONDS: !!js process.env.DSH_VISION_TIMEOUT_SECONDS ?? '180'
           DSH_VISION_MAX_TOKENS: !!js process.env.DSH_VISION_MAX_TOKENS ?? '4096'
           DSH_VISION_MAX_IMAGE_BYTES: !!js process.env.DSH_VISION_MAX_IMAGE_BYTES ?? '8388608'
-          HTTP_PROXY: !!js process.env.HTTP_PROXY
-          HTTPS_PROXY: !!js process.env.HTTPS_PROXY
-          NO_PROXY: !!js process.env.NO_PROXY
-          SSL_CERT_FILE: !!js process.env.SSL_CERT_FILE
+          HTTP_PROXY: !!js process.env.HTTP_PROXY ?? ''
+          HTTPS_PROXY: !!js process.env.HTTPS_PROXY ?? ''
+          NO_PROXY: !!js process.env.NO_PROXY ?? ''
+          SSL_CERT_FILE: !!js process.env.SSL_CERT_FILE ?? ''
         cwd: !!js process.env.DSH_BATCH_REPO_ROOT
         toolCallTimeoutMs: !!js "(Number(process.env.DSH_VISION_TIMEOUT_SECONDS ?? 180) + 10) * 1000"
         failOnStartupError: true

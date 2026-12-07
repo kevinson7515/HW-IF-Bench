@@ -214,7 +214,7 @@ case "$MODEL_PROVIDER" in
     PATCH_FILE="${DSH_PATCH_FILE:-$WORK/dsh-config/deepseek.patch.yml}"
     ;;
   company-glm)
-    export COMPANY_GLM_BASE_URL="${COMPANY_GLM_BASE_URL:-http://115.120.87.159:8082/v1}"
+    export COMPANY_GLM_BASE_URL="${COMPANY_GLM_BASE_URL:-${COMPANY_GATEWAY_BASE_URL:-http://115.120.87.159:8082/v1}}"
     company_host="${COMPANY_GLM_BASE_URL#*://}"
     company_host="${company_host%%/*}"
     company_host="${company_host%%:*}"
@@ -224,8 +224,45 @@ case "$MODEL_PROVIDER" in
     if [[ "$COMPANY_GLM_BASE_URL" == http://* ]]; then
       log "WARNING: the company API uses unencrypted HTTP; the bearer token is not protected in transit"
     fi
+    if [[ -z "${COMPANY_GLM_API_KEY:-}" && -n "${COMPANY_GATEWAY_API_KEY:-}" ]]; then
+      export COMPANY_GLM_API_KEY="$COMPANY_GATEWAY_API_KEY"
+    fi
     load_secret COMPANY_GLM_API_KEY "${DSH_API_KEY_FILE:-$WORK/.secrets/glm-api-key}"
     PATCH_FILE="${DSH_PATCH_FILE:-$WORK/dsh-config/glm.patch.yml}"
+    ;;
+  company-qwen)
+    export COMPANY_QWEN_BASE_URL="${COMPANY_QWEN_BASE_URL:-${COMPANY_GATEWAY_BASE_URL:-http://115.120.87.159:8082/v1}}"
+    company_host="${COMPANY_QWEN_BASE_URL#*://}"
+    company_host="${company_host%%/*}"
+    company_host="${company_host%%:*}"
+    if [[ "${DSH_COMPANY_API_NO_PROXY:-0}" == 1 ]]; then
+      no_proxy_additions="$no_proxy_additions,$company_host"
+    fi
+    if [[ "$COMPANY_QWEN_BASE_URL" == http://* ]]; then
+      log "WARNING: the company API uses unencrypted HTTP; the bearer token is not protected in transit"
+    fi
+    if [[ -z "${COMPANY_QWEN_API_KEY:-}" && -n "${COMPANY_GATEWAY_API_KEY:-}" ]]; then
+      export COMPANY_QWEN_API_KEY="$COMPANY_GATEWAY_API_KEY"
+    fi
+    load_secret COMPANY_QWEN_API_KEY "${DSH_API_KEY_FILE:-$WORK/.secrets/qwen-api-key}"
+    PATCH_FILE="${DSH_PATCH_FILE:-$WORK/dsh-config/qwen3.8-flash.patch.yml}"
+    ;;
+  company-minimax)
+    export COMPANY_MINIMAX_BASE_URL="${COMPANY_MINIMAX_BASE_URL:-${COMPANY_GATEWAY_BASE_URL:-http://115.120.87.159:8082/v1}}"
+    company_host="${COMPANY_MINIMAX_BASE_URL#*://}"
+    company_host="${company_host%%/*}"
+    company_host="${company_host%%:*}"
+    if [[ "${DSH_COMPANY_API_NO_PROXY:-0}" == 1 ]]; then
+      no_proxy_additions="$no_proxy_additions,$company_host"
+    fi
+    if [[ "$COMPANY_MINIMAX_BASE_URL" == http://* ]]; then
+      log "WARNING: the company API uses unencrypted HTTP; the bearer token is not protected in transit"
+    fi
+    if [[ -z "${COMPANY_MINIMAX_API_KEY:-}" && -n "${COMPANY_GATEWAY_API_KEY:-}" ]]; then
+      export COMPANY_MINIMAX_API_KEY="$COMPANY_GATEWAY_API_KEY"
+    fi
+    load_secret COMPANY_MINIMAX_API_KEY "${DSH_API_KEY_FILE:-$WORK/.secrets/minimax-api-key}"
+    PATCH_FILE="${DSH_PATCH_FILE:-$WORK/dsh-config/minimax-m3.patch.yml}"
     ;;
   pangu)
     export PANGU_BASE_URL="${PANGU_BASE_URL:-http://101.245.71.190:9080/v1}"

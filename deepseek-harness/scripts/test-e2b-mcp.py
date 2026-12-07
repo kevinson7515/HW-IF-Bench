@@ -407,6 +407,81 @@ class E2BTests(unittest.TestCase):
         self.assertIn("upload failed", result["content"][0]["text"])
         self.assertNotIn("must_not_run", FakeSandbox.instances[0].calls)
 
+    def test_incremental_sync_skips_unchanged_files_and_batches_multi_file_upload(self) -> None:
+        source = self.task_inputs()
+        second = source.parent / "second.py"
+        second.write_bytes(b"y = 20\n")
+        Path(os.environ["DSH_E2B_TASK_FILE"]).write_text(
+            json.dumps({"resolved_attached_files": [str(source), str(second)]}),
+            encoding="utf-8",
+        )
+        batch_calls: list[list[str]] = []
+        write_calls: list[str] = []
+        active = self.adapter.get_sandbox()
+        orig_write = active.files.write
+
+        def tracked_write(path: str, data: bytes) -> None:
+            write_calls.append(path)
+            orig_write(path, data)
+
+        def batch_write(entries: list[dict[str, object]]) -> None:
+            batch_calls.append([str(e["path"]) for e in entries])
+            for e in entries:
+                orig_write(str(e["path"]), bytes(e["data"]))
+
+        active.files.write = tracked_write  # type: ignore[method-assign]
+        active.files.write_files = batch_write  # type: ignore[attr-defined]
+
+        # First call uploads both files in one batch + runs setup_code + user code
+        first = self.call("execute_python", code="a = 1")
+        self.assertFalse(first["isError"], first)
+        self.assertEqual(len(batch_calls), 1)
+        self.assertEqual(len(batch_calls[0]), 2)
+        self.assertEqual(write_calls, [])
+        calls_after_first = len(active.calls)
+
+        # Second call with no local changes uploads nothing and skips setup_code
+        second_res = self.call("execute_python", code="a = 2")
+        self.assertFalse(second_res["isError"], second_res)
+        self.assertEqual(len(batch_calls), 1)
+        self.assertEqual(write_calls, [])
+        self.assertEqual(len(active.calls), calls_after_first + 1)
+
+        # Third call after editing only one file uploads only that single file
+        second.write_bytes(b"y = 30\n")
+        third_res = self.call("execute_python", code="a = 3")
+        self.assertFalse(third_res["isError"], third_res)
+        self.assertEqual(len(write_calls), 1)
+        self.assertTrue(write_calls[0].endswith("second.py"))
+
+    def test_dead_sandbox_auto_recreates_and_resyncs_without_latching_failure(self) -> None:
+        source = self.task_inputs()
+        first = self.call("execute_python", code="x = 1")
+        self.assertFalse(first["isError"], first)
+        self.assertEqual(len(FakeSandbox.instances), 1)
+        dead_sandbox = FakeSandbox.instances[0]
+        dead_sandbox.sandbox_id = "sandbox-dead"
+
+        # Simulate E2B killing the sandbox mid-task (502 / sandbox not found)
+        with patch.object(
+            dead_sandbox,
+            "run_code",
+            side_effect=RuntimeError('{"sandboxId":"sandbox-dead","message":"The sandbox was not found","code":502}'),
+        ):
+            recovered = self.call("execute_python", code="x = 2")
+
+        self.assertFalse(recovered["isError"], recovered)
+        self.assertEqual(len(FakeSandbox.instances), 2)
+        self.assertTrue(dead_sandbox.closed)
+        fresh = FakeSandbox.instances[1]
+        self.assertEqual(fresh.calls[-1], "x = 2")
+        remote = recovered["structuredContent"]["environment"]["files"][0]["remote_path"]
+        self.assertEqual(fresh.files.contents[remote], source.read_bytes())
+        # Subsequent call continues working on the fresh sandbox
+        follow_up = self.call("execute_python", code="x = 3")
+        self.assertFalse(follow_up["isError"], follow_up)
+        self.assertEqual(len(FakeSandbox.instances), 2)
+
 
 if __name__ == "__main__":
     unittest.main()

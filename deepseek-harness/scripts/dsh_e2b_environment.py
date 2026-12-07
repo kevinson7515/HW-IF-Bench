@@ -12,6 +12,50 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 
+UPLOAD_BATCH_MAX_FILES = 25
+UPLOAD_BATCH_MAX_BYTES = 16 * 1024 * 1024
+
+_TRANSIENT_SANDBOX_MARKERS = (
+    "sandbox was not found",
+    "sandbox was killed",
+    "sandbox not found",
+    "sandbox timed out",
+    "sandbox timeout",
+    "request timed out",
+    "read timed out",
+    "the read operation timed out",
+    '"code":502',
+    '"code": 502',
+    "bad gateway",
+    "service unavailable",
+    "gateway timeout",
+    "connection reset",
+    "connection aborted",
+    "remotedisconnected",
+    "broken pipe",
+)
+
+
+def is_transient_sandbox_error(error: BaseException) -> bool:
+    """Return True for dead-sandbox or transient transport errors that warrant sandbox recreation."""
+    seen: set[int] = set()
+    current: BaseException | None = error
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        if isinstance(current, (ValueError, TypeError, FileExistsError, FileNotFoundError)):
+            return False
+        if isinstance(current, (TimeoutError, ConnectionError)):
+            return True
+        class_name = type(current).__name__.lower()
+        if any(token in class_name for token in ("notfound", "timeout", "remoteprotocol", "connecterror")):
+            return True
+        message = str(current).lower()
+        if any(marker in message for marker in _TRANSIENT_SANDBOX_MARKERS):
+            return True
+        current = current.__cause__ or current.__context__
+    return False
+
+
 class Environment:
     """One MCP process owns its dependency preparation and partial-failure state."""
 
@@ -20,16 +64,32 @@ class Environment:
         self.dependencies: dict[str, Any] | None = None
         self.failure: str | None = None
         self.dependency_signature: str | None = None
+        self.uploaded_hashes: dict[str, str] = {}
+        self.sandbox_id: str | None = None
+
+    def reset_for_new_sandbox(self) -> None:
+        """Clear sandbox-scoped sync/install state after recreating a lost E2B sandbox."""
+        self.initialized = False
+        self.dependencies = None
+        self.failure = None
+        self.dependency_signature = None
+        self.uploaded_hashes = {}
+        self.sandbox_id = None
 
     def prepare(self, sandbox: Any) -> dict[str, Any]:
         task_file = os.environ.get("DSH_E2B_TASK_FILE", "")
         if not task_file:
             return {"status": "not_configured", "files": [], "dependencies": None}
+        current_sandbox_id = getattr(sandbox, "sandbox_id", None)
+        if self.sandbox_id is not None and current_sandbox_id is not None and current_sandbox_id != self.sandbox_id:
+            self.reset_for_new_sandbox()
         if self.failure is not None:
             raise RuntimeError(self.failure)
         try:
             return self._prepare(sandbox, Path(task_file))
         except Exception as error:
+            if is_transient_sandbox_error(error):
+                raise
             self.failure = f"E2B input/dependency preparation failed; task code was not run: {error}"
             raise RuntimeError(self.failure) from error
 
@@ -129,12 +189,15 @@ class Environment:
             sandbox.commands.run(command, user="root")
             self.initialized = True
         files = []
+        pending_uploads: list[tuple[str, bytes, str]] = []
         for path, data, sha in contents:
             remote = str(PurePosixPath(remote_root) / path.relative_to(root).as_posix())
-            # The host attachments are authoritative; remote edits are not written back implicitly.
-            sandbox.files.write(remote, data)
             files.append({"local_path": str(path), "remote_path": remote, "bytes": len(data), "sha256": sha})
-        verify = {item["remote_path"]: item["sha256"] for item in files}
+            if self.uploaded_hashes.get(remote) != sha:
+                pending_uploads.append((remote, data, sha))
+        if pending_uploads:
+            self._upload_files(sandbox, pending_uploads)
+        verify = {remote: sha for remote, _data, sha in pending_uploads}
         argv = ["--disable-pip-version-check", *dict.fromkeys(packages)]
         for path in requirements:
             argv.extend(("-r", str(PurePosixPath(remote_root) / path.relative_to(root).as_posix())))
@@ -142,7 +205,8 @@ class Environment:
             argv.extend(("-e", str(PurePosixPath(remote_root) / path.relative_to(root).as_posix())))
         install = self.dependencies is None and bool(packages or requirements or projects)
         package_names = list(dict.fromkeys(re.split(r"[\[<>=!~ ;@]", spec, maxsplit=1)[0] for spec in packages))
-        if contents or selected:
+        needs_remote_setup = bool(contents or selected) and (self.dependencies is None or bool(verify))
+        if needs_remote_setup:
             setup_code = (
                 "import os as _dsh_os, sys as _dsh_sys, json as _dsh_json, hashlib as _dsh_hashlib, subprocess as _dsh_subprocess\n"
                 "from pathlib import Path as _dsh_Path\n"
@@ -182,11 +246,33 @@ class Environment:
                     raise RuntimeError("dependency preparation returned no environment report")
                 self.dependencies = json.loads(marker.split("=", 1)[1])
                 self.dependency_signature = signature
+        self.uploaded_hashes.update(verify)
+        self.sandbox_id = getattr(sandbox, "sandbox_id", None)
         return {
             "status": "ready", "remote_root": remote_root, "files": files,
             "dependencies": self.dependencies, "profiles": [profile["attachment_prefix"] for profile in selected],
             "validation_scope": "Dependency availability only. Sparse attachments are not a full original project; importing an installed package does not validate edited attachments.",
         }
+
+    @staticmethod
+    def _upload_files(sandbox: Any, entries: list[tuple[str, bytes, str]]) -> None:
+        write_files = getattr(sandbox.files, "write_files", None)
+        if len(entries) > 1 and callable(write_files):
+            batch: list[dict[str, Any]] = []
+            batch_bytes = 0
+            for remote, data, _sha in entries:
+                if batch and (len(batch) >= UPLOAD_BATCH_MAX_FILES or batch_bytes + len(data) > UPLOAD_BATCH_MAX_BYTES):
+                    write_files(batch)
+                    batch = []
+                    batch_bytes = 0
+                batch.append({"path": remote, "data": data})
+                batch_bytes += len(data)
+            if batch:
+                write_files(batch)
+            return
+        for remote, data, _sha in entries:
+            # The host attachments are authoritative; remote edits are not written back implicitly.
+            sandbox.files.write(remote, data)
 
     @staticmethod
     def excluded(name: str) -> bool:

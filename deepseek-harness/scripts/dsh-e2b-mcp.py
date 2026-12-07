@@ -9,10 +9,11 @@ import json
 import os
 import sys
 import tempfile
+import time
 from pathlib import Path
 from typing import Any
 
-from dsh_e2b_environment import Environment
+from dsh_e2b_environment import Environment, is_transient_sandbox_error
 
 import certifi
 
@@ -64,7 +65,9 @@ EXPORT_TOOL = {
 }
 stack = contextlib.ExitStack()
 sandbox: Sandbox | None = None
+sandbox_refreshed_at: float = 0.0
 environment = Environment()
+SANDBOX_KEEPALIVE_INTERVAL_SECONDS = 180.0
 PREPARE_TOOL = {
     "name": "prepare_environment",
     "description": "Synchronize this task's declared attachments and prepare configured E2B dependencies. Returns remote paths, input hashes, Python and installed versions. Sparse attachments are not a full original project; this tool does not run project tests.",
@@ -81,18 +84,46 @@ def error_response(request_id: Any, code: int, message: str) -> dict[str, Any]:
     return {"jsonrpc": "2.0", "id": request_id, "error": {"code": code, "message": message}}
 
 
+def sandbox_timeout_seconds() -> int:
+    raw = os.environ.get("DSH_E2B_SANDBOX_TIMEOUT_SECONDS", "3600")
+    return int(raw) if raw.isdecimal() and int(raw) > 0 else 3600
+
+
+def reset_sandbox() -> None:
+    global stack, sandbox, sandbox_refreshed_at
+    old_stack = stack
+    stack = contextlib.ExitStack()
+    sandbox = None
+    sandbox_refreshed_at = 0.0
+    environment.reset_for_new_sandbox()
+    try:
+        old_stack.close()
+    except Exception:
+        pass
+
+
 def get_sandbox() -> Sandbox:
-    global sandbox
+    global sandbox, sandbox_refreshed_at
+    timeout = sandbox_timeout_seconds()
     if sandbox is None:
         if not os.environ.get("E2B_API_KEY"):
             raise RuntimeError("E2B_API_KEY is not configured")
         proxy = os.environ.get("E2B_PROXY", "")
-        options: dict[str, Any] = {}
+        options: dict[str, Any] = {"timeout": timeout}
         if proxy:
-            options = {"proxy": proxy, "timeout": 3600}
+            options["proxy"] = proxy
         if os.environ.get("DSH_E2B_TEMPLATE"):
             options["template"] = os.environ["DSH_E2B_TEMPLATE"]
         sandbox = stack.enter_context(Sandbox.create(**options))
+        sandbox_refreshed_at = time.monotonic()
+    elif time.monotonic() - sandbox_refreshed_at >= SANDBOX_KEEPALIVE_INTERVAL_SECONDS:
+        set_timeout = getattr(sandbox, "set_timeout", None)
+        if callable(set_timeout):
+            try:
+                set_timeout(timeout)
+            except Exception:
+                pass
+        sandbox_refreshed_at = time.monotonic()
     return sandbox
 
 
@@ -242,21 +273,31 @@ def handle(request: object) -> dict[str, Any] | None:
                 return error_response(request_id, -32602, "remote_path must be an absolute E2B path")
             if not isinstance(local_path, str):
                 return error_response(request_id, -32602, "local_path must be a string")
-        try:
-            active_sandbox = get_sandbox()
-            prepared = environment.prepare(active_sandbox) if name != EXPORT_TOOL["name"] else None
-            if name == EXECUTE_TOOL["name"]:
-                execution = active_sandbox.run_code(code)
-                result = execution_result(execution, active_sandbox.sandbox_id)
-                result["structuredContent"]["environment"] = prepared
-                result["content"][0]["text"] = json.dumps(result["structuredContent"], ensure_ascii=False)
-            elif name == EXPORT_TOOL["name"]:
-                result = export_file(active_sandbox, remote_path, local_path)
-            else:
-                result = {"content": [{"type": "text", "text": json.dumps(prepared, ensure_ascii=False)}], "structuredContent": prepared, "isError": False}
-        except Exception as error:
-            operation = {EXECUTE_TOOL["name"]: "execution", EXPORT_TOOL["name"]: "file export", PREPARE_TOOL["name"]: "environment preparation"}[name]
-            result = {"content": [{"type": "text", "text": f"E2B {operation} failed: {error}"}], "isError": True}
+        max_attempts = 2 if name != EXPORT_TOOL["name"] else 1
+        result: dict[str, Any] | None = None
+        for attempt in range(max_attempts):
+            try:
+                active_sandbox = get_sandbox()
+                prepared = environment.prepare(active_sandbox) if name != EXPORT_TOOL["name"] else None
+                if name == EXECUTE_TOOL["name"]:
+                    execution = active_sandbox.run_code(code)
+                    result = execution_result(execution, active_sandbox.sandbox_id)
+                    result["structuredContent"]["environment"] = prepared
+                    result["content"][0]["text"] = json.dumps(result["structuredContent"], ensure_ascii=False)
+                elif name == EXPORT_TOOL["name"]:
+                    result = export_file(active_sandbox, remote_path, local_path)
+                else:
+                    result = {"content": [{"type": "text", "text": json.dumps(prepared, ensure_ascii=False)}], "structuredContent": prepared, "isError": False}
+                break
+            except Exception as error:
+                transient = is_transient_sandbox_error(error)
+                if transient:
+                    reset_sandbox()
+                    if attempt + 1 < max_attempts:
+                        continue
+                operation = {EXECUTE_TOOL["name"]: "execution", EXPORT_TOOL["name"]: "file export", PREPARE_TOOL["name"]: "environment preparation"}[name]
+                result = {"content": [{"type": "text", "text": f"E2B {operation} failed: {error}"}], "isError": True}
+                break
         return {"jsonrpc": "2.0", "id": request_id, "result": result}
     return error_response(request_id, -32601, f"method not found: {method}")
 
