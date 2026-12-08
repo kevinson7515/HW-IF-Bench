@@ -398,7 +398,16 @@ export DSH_BATCH_PATCH_FILE="$PATCH_FILE"
 export DSH_BATCH_TOOLS_PATCH_FILE="$TOOLS_PATCH_FILE"
 export DSH_BATCH_OUTPUT_DIR="$RUN_ROOT/$BATCH_ID"
 export DSH_BATCH_PYTHON="$(command -v python)"
-pnpm dsh --profile headless --patch "$PATCH_FILE" --patch "$TOOLS_PATCH_FILE" --dump-config >/dev/null
+dump_ok=0
+for dump_attempt in 1 2 3; do
+  if pnpm dsh --profile headless --patch "$PATCH_FILE" --patch "$TOOLS_PATCH_FILE" --dump-config >/dev/null; then
+    dump_ok=1
+    break
+  fi
+  log "WARNING: --dump-config validation attempt ${dump_attempt}/3 failed; retrying..."
+  sleep $((dump_attempt * 3))
+done
+[[ "$dump_ok" == 1 ]] || die "composed headless configuration validation failed after 3 attempts"
 if [[ "$BATCH_MODE" == benchmark ]]; then
   log "benchmark:  preserve harness system prompt; archive then restore each variant"
   exec python "$REPO_ROOT/scripts/run-benchmark.py"

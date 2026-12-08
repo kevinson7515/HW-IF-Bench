@@ -394,6 +394,8 @@ for (( i=0; i<ACTIVE_WORKERS; i++ )); do
   W_REPO="$WORKERS_ROOT/w${i}"
   W_HOME="$WORKERS_ROOT/w${i}_home"
   W_LOCKS="$WORKERS_ROOT/w${i}_locks"
+  W_TMP="$WORKERS_ROOT/w${i}_tmp"
+  mkdir -p "$W_TMP"
   W_LOG="$BATCH_DIR/logs/${SHARD_ID}.log"
   CASES_N="$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["shards"][int(sys.argv[2])]["cases"])' "$PLAN_JSON" "$i")"
 
@@ -404,6 +406,7 @@ for (( i=0; i<ACTIVE_WORKERS; i++ )); do
     export DSH_TOOLS_PATCH_FILE="$W_REPO/batch-tools.patch.yml"
     export DSH_HOME="$W_HOME"
     export DSH_LOCK_ROOT="$W_LOCKS"
+    export TMPDIR="$W_TMP"
     export DSH_RUN_ROOT="$BATCH_DIR/shards"
     export DSH_BATCH_ID="$SHARD_ID"
     export DSH_BENCHMARK_RESUME="0"

@@ -174,9 +174,9 @@ class LLMEnhancer:
         orig_retries = self.max_retries
         orig_timeout = self.timeout
         try:
-            self.max_retries = 1
-            self.timeout = min(45, orig_timeout)
-            self._chat("Reply with valid JSON only.", '{"ping": true}', temperature=0.0, max_tokens=256)
+            self.max_retries = 3
+            self.timeout = max(90, orig_timeout)
+            self._chat("Reply with valid JSON only.", '{"ping": true}', temperature=0.0, max_tokens=1024)
             return True, f"ok ({time.time() - t0:.1f}s)"
         except Exception as exc:
             return False, f"{exc} ({time.time() - t0:.1f}s)"
