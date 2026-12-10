@@ -1,0 +1,25 @@
+{
+  "model_id": "qwen3.8-flash",
+  "release": "v2_1_588",
+  "harness": "dsh",
+  "batch_id": "eval_full_qwen38flash_p4_20261208-170141",
+  "groups_path": "benchmark/releases/hw_if_bench_v2_1_588/benchmark_groups_v2_1_588.json",
+  "judge_model": "deepseek-v4-pro",
+  "tc_ground_truth": "benchmark/tc_ground_truth_98.jsonl",
+  "scored_at": "2026-12-09T19:53:02.356586",
+  "exported_at": "2026-12-10T07:27:53.183475+00:00",
+  "git_commit": "827cfc22",
+  "overall": {
+    "n": 588,
+    "if_pass": 333,
+    "if_rate": 0.5663,
+    "tc_mean": 0.7423,
+    "joint_rate": 0.4439
+  },
+  "run_status_counts": {
+    "timeout": 23,
+    "failed": 73,
+    "succeeded": 492
+  },
+  "notes": "Completed first full sweep of 588 cases with 492 successful executions, 73 failures, and 23 timeouts. Includes provider and infrastructure failures. Runner upstream 2b0f58e plus local queue changes."
+}
