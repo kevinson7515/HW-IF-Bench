@@ -6,3 +6,8 @@ __pycache__/
 *.py[cod]
 deepseek-harness/attached_files/task_*/
 archive/legacy_datasets/baseline_fingerprint/dsh-runs/
+results/**/*.tar.gz
+results/**/*.tar
+results/**/*.zip
+results/**/*_cache.json
+results/**/trajectories/

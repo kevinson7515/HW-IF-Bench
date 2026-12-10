@@ -1,0 +1,24 @@
+{
+  "model_id": "deepseek-v4.1-flash-1017",
+  "release": "v2_1_588",
+  "harness": "dsh",
+  "batch_id": "eval_pilot_v41flash_p8_20261204-130853",
+  "groups_path": "benchmark/releases/hw_if_bench_v2_1_588/benchmark_groups_v2_1_588.json",
+  "judge_model": "deepseek-v4-pro",
+  "tc_ground_truth": "benchmark/tc_ground_truth_98.jsonl",
+  "scored_at": "2026-12-08T15:07:36.391337",
+  "exported_at": "2026-12-10T07:19:31.579746+00:00",
+  "git_commit": "8a9ab426",
+  "overall": {
+    "n": 588,
+    "if_pass": 388,
+    "if_rate": 0.6599,
+    "tc_mean": 0.8773,
+    "joint_rate": 0.4991
+  },
+  "run_status_counts": {
+    "succeeded": 585,
+    "timeout": 3
+  },
+  "notes": "V2.1 full 588 run (585/588 succeeded, 3 timeout)"
+}

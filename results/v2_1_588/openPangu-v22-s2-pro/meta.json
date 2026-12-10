@@ -1,0 +1,25 @@
+{
+  "model_id": "openPangu-v22-s2-pro",
+  "release": "v2_1_588",
+  "harness": "dsh",
+  "batch_id": "eval_pilot_pangu_v22_s2_pro_p8_20261203-130610",
+  "groups_path": "benchmark/releases/hw_if_bench_v2_1_588/benchmark_groups_v2_1_588.json",
+  "judge_model": "deepseek-v4-pro",
+  "tc_ground_truth": "benchmark/tc_ground_truth_98.jsonl",
+  "scored_at": "2026-12-09T17:13:04.351821",
+  "exported_at": "2026-12-10T07:19:32.133037+00:00",
+  "git_commit": "8a9ab426",
+  "overall": {
+    "n": 588,
+    "if_pass": 294,
+    "if_rate": 0.5,
+    "tc_mean": 0.8435,
+    "joint_rate": 0.3946
+  },
+  "run_status_counts": {
+    "succeeded": 553,
+    "timeout": 4,
+    "failed": 31
+  },
+  "notes": "V2.1 full 588 run (553/588 succeeded, 31 failed, 4 timeout)"
+}

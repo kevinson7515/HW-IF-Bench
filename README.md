@@ -22,7 +22,8 @@
 ├── deepseek-harness/        # Agent Harness 实现（被测 Agent 的执行框架）
 ├── dsh-config/              # Harness 模型配置补丁（deepseek / glm / qwen / minimax / pangu）
 ├── scripts/                 # 一键并行/串行评测与生成脚本（env.local.sh 已忽略）
-├── docs/                    # 项目总览与方法论数据报告
+├── docs/                    # 项目总览与阶段进展报告
+├── results/                 # 轻量化评测结果汇总（按版本/精确模型ID隔离，仅存评分报表）
 └── archive/                 # 历史归档（旧版生成器、旧版评分器与早期拆分数据）
 ```
 
@@ -37,6 +38,7 @@
 | `dsh-config/` | 配置 | 模型运行补丁（含 `deepseek.patch.yml`、`deepseek-v4.1-flash-1017.patch.yml`、`glm.patch.yml`、`glm-5.3-flash.patch.yml`、`qwen3.8-flash.patch.yml`、`minimax-m3.patch.yml`、`pangu*.patch.yml`），均内置高并发 `retryPolicy` 与可覆盖 `contextWindow`/`maxTokens`。 |
 | `scripts/` | 脚本 | 多路隔离并行评测启动器（`run_seed_eval_parallel.sh` + `parallel_eval_helper.py`）、单路评测脚本（`run_seed_eval.sh`）与生成脚本；本地配置 `scripts/env.local.sh` 已被忽略。 |
 | `docs/` | 文档 | 现行总览（`docs/README.md`）与 V2.1 阶段进展及全量实测对比报告（`docs/Progress_Report_1210.md`）。 |
+| `results/` | 结果 | 轻量化的跨模型评分结果目录（`results/v2_1_588/<exact_model_id>/`），仅存 `eval_summary.json/md`、`eval_details.csv` 与 `meta.json`（禁止入库轨迹压缩包）。 |
 | `archive/` | 归档 | 留存历史生成器、旧版评分器、早期拆分数据与历史文档。 |
 
 ---
@@ -137,7 +139,18 @@ bash scripts/run_seed_eval_parallel.sh \
     --groups benchmark/releases/hw_if_bench_v2_1_588/benchmark_groups_v2_1_588.json \
     --with-tc-judge --with-thinking-judge --judge-workers 16 --judge-model deepseek-v4-pro
   ```
-- **并发建议**：单个 E2B Hobby 账号并发沙箱上限通常为 20；若与协作者共用 Serper Key，建议**每边开 `--workers 10~12`、`--stagger 3`**，跑完后汇总 `dsh-runs/<batch_id>/scoring_report/`（含 `eval_summary.md`、`eval_summary.json`、`eval_details.csv`）即可。
+- **并发建议**：单个 E2B Hobby 账号并发沙箱上限通常为 20；若与协作者共用 Serper Key，建议**每边开 `--workers 10~12`、`--stagger 3`**。
+- **增量同步轻量结果到仓库**（跑完并打分后一键脱敏导出至 `results/v2_1_588/<exact_model_id>/`，仅 ~210 KB，不含 `.tar.gz` 轨迹包）：
+  ```bash
+  python3 scripts/export_eval_result.py \
+    --run-dir dsh-runs/<batch_id> \
+    --model-id <exact_model_id> \
+    --judge-model deepseek-v4-pro
+  git add results/v2_1_588/<exact_model_id>
+  git commit -m "results(v2_1_588): add <exact_model_id>"
+  git push origin main
+  ```
+  详细规范见 [`results/v2_1_588/README.md`](./results/v2_1_588/README.md)。
 
 ### 4. 约束生产与单元测试（`seed_pipeline/`）
 

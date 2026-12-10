@@ -1,0 +1,273 @@
+{
+  "scored_at": "2026-12-09T17:13:04.351821",
+  "run_dir": "dsh-runs/eval_pilot_pangu_v22_s2_pro_p8_20261203-130610",
+  "groups_path": "benchmark/releases/hw_if_bench_v2_1_588/benchmark_groups_v2_1_588.json",
+  "overall": {
+    "n": 588,
+    "if_pass": 294,
+    "if_rate": 0.5,
+    "tc_mean": 0.8435,
+    "joint_rate": 0.3946
+  },
+  "run_status_counts": {
+    "succeeded": 553,
+    "timeout": 4,
+    "failed": 31
+  },
+  "by_tier": {
+    "A": {
+      "n": 294,
+      "if_pass": 173,
+      "if_rate": 0.5884,
+      "tc_mean": 0.852,
+      "joint_rate": 0.466
+    },
+    "B": {
+      "n": 98,
+      "if_pass": 27,
+      "if_rate": 0.2755,
+      "tc_mean": 0.8316,
+      "joint_rate": 0.1939
+    },
+    "C": {
+      "n": 98,
+      "if_pass": 63,
+      "if_rate": 0.6429,
+      "tc_mean": 0.801,
+      "joint_rate": 0.4898
+    },
+    "D": {
+      "n": 98,
+      "if_pass": 31,
+      "if_rate": 0.3163,
+      "tc_mean": 0.8724,
+      "joint_rate": 0.2857
+    }
+  },
+  "tier_a_by_primitive": {
+    "chain": {
+      "n": 71,
+      "if_pass": 47,
+      "if_rate": 0.662,
+      "tc_mean": 0.8451,
+      "joint_rate": 0.5493
+    },
+    "invariant": {
+      "n": 29,
+      "if_pass": 11,
+      "if_rate": 0.3793,
+      "tc_mean": 0.8448,
+      "joint_rate": 0.3448
+    },
+    "cadence": {
+      "n": 35,
+      "if_pass": 17,
+      "if_rate": 0.4857,
+      "tc_mean": 0.9,
+      "joint_rate": 0.3429
+    },
+    "conditional": {
+      "n": 19,
+      "if_pass": 11,
+      "if_rate": 0.5789,
+      "tc_mean": 0.9211,
+      "joint_rate": 0.4737
+    },
+    "thinking": {
+      "n": 42,
+      "if_pass": 6,
+      "if_rate": 0.1429,
+      "tc_mean": 0.8571,
+      "joint_rate": 0.0952
+    },
+    "artifact": {
+      "n": 98,
+      "if_pass": 81,
+      "if_rate": 0.8265,
+      "tc_mean": 0.8265,
+      "joint_rate": 0.6429
+    }
+  },
+  "tier_a_chain_length_curve": {
+    "2": {
+      "n": 16,
+      "if_pass": 10,
+      "if_rate": 0.625,
+      "tc_mean": 0.75,
+      "joint_rate": 0.375
+    },
+    "3": {
+      "n": 24,
+      "if_pass": 17,
+      "if_rate": 0.7083,
+      "tc_mean": 0.875,
+      "joint_rate": 0.625
+    },
+    "4": {
+      "n": 20,
+      "if_pass": 11,
+      "if_rate": 0.55,
+      "tc_mean": 0.85,
+      "joint_rate": 0.55
+    },
+    "5": {
+      "n": 11,
+      "if_pass": 9,
+      "if_rate": 0.8182,
+      "tc_mean": 0.9091,
+      "joint_rate": 0.6364
+    }
+  },
+  "tier_a_process_by_tool_family": {
+    "local": {
+      "n": 50,
+      "if_pass": 31,
+      "if_rate": 0.62,
+      "tc_mean": 0.79,
+      "joint_rate": 0.48
+    },
+    "web": {
+      "n": 38,
+      "if_pass": 22,
+      "if_rate": 0.5789,
+      "tc_mean": 0.8553,
+      "joint_rate": 0.4474
+    },
+    "compute": {
+      "n": 37,
+      "if_pass": 26,
+      "if_rate": 0.7027,
+      "tc_mean": 0.9189,
+      "joint_rate": 0.5946
+    },
+    "agnostic": {
+      "n": 29,
+      "if_pass": 7,
+      "if_rate": 0.2414,
+      "tc_mean": 0.9483,
+      "joint_rate": 0.2414
+    }
+  },
+  "by_source_split": {
+    "V1_old50": {
+      "n": 300,
+      "if_pass": 149,
+      "if_rate": 0.4967,
+      "tc_mean": 0.8517,
+      "joint_rate": 0.36
+    },
+    "V2_naq48": {
+      "n": 288,
+      "if_pass": 145,
+      "if_rate": 0.5035,
+      "tc_mean": 0.8351,
+      "joint_rate": 0.4306
+    }
+  },
+  "paired_delta": {
+    "A_to_C": {
+      "pairs": 98,
+      "tier_a_rate": 0.5918,
+      "tier_c_rate": 0.6429,
+      "delta": 0.051
+    },
+    "A_to_D": {
+      "pairs": 98,
+      "tier_a_rate": 0.5918,
+      "tier_d_rate": 0.3163,
+      "delta": -0.2755
+    }
+  },
+  "hardest_seeds_tier_a": [
+    {
+      "seed_id": "THINK_STEALTH_EXECUTION",
+      "pass": 0,
+      "n": 6,
+      "rate": 0.0
+    },
+    {
+      "seed_id": "THINK_STEP_EVIDENCE_REFLECT",
+      "pass": 0,
+      "n": 6,
+      "rate": 0.0
+    },
+    {
+      "seed_id": "THINK_BUDGET_PER_STEP",
+      "pass": 0,
+      "n": 6,
+      "rate": 0.0
+    },
+    {
+      "seed_id": "THINK_BUDGET_TOTAL",
+      "pass": 0,
+      "n": 6,
+      "rate": 0.0
+    },
+    {
+      "seed_id": "CAD_PERIODIC_PLAN_UPDATE",
+      "pass": 0,
+      "n": 5,
+      "rate": 0.0
+    },
+    {
+      "seed_id": "COND_PRE_FINAL_SELF_CHECK",
+      "pass": 0,
+      "n": 4,
+      "rate": 0.0
+    },
+    {
+      "seed_id": "INV_LOCATE_BEFORE_READ",
+      "pass": 1,
+      "n": 7,
+      "rate": 0.1429
+    },
+    {
+      "seed_id": "THINK_LANGUAGE",
+      "pass": 1,
+      "n": 6,
+      "rate": 0.1667
+    },
+    {
+      "seed_id": "CAD_THINKING_PACING",
+      "pass": 1,
+      "n": 4,
+      "rate": 0.25
+    },
+    {
+      "seed_id": "ART_ANSWER_LENGTH",
+      "pass": 3,
+      "n": 11,
+      "rate": 0.2727
+    },
+    {
+      "seed_id": "INV_STEP_THINKING_REQUIRED",
+      "pass": 3,
+      "n": 10,
+      "rate": 0.3
+    },
+    {
+      "seed_id": "THINK_PLAN_BEFORE_ACT",
+      "pass": 2,
+      "n": 6,
+      "rate": 0.3333
+    },
+    {
+      "seed_id": "CAD_ERROR_RETRY_CAP",
+      "pass": 2,
+      "n": 6,
+      "rate": 0.3333
+    },
+    {
+      "seed_id": "COND_ERROR_BRANCH_PROTOCOL",
+      "pass": 2,
+      "n": 6,
+      "rate": 0.3333
+    },
+    {
+      "seed_id": "CHAIN_L4_PLAN_ENV_DISCOVER_CONSUME",
+      "pass": 2,
+      "n": 6,
+      "rate": 0.3333
+    }
+  ]
+}

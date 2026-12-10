@@ -33,12 +33,14 @@ HW-IF-Bench/
 ├── scripts/                                # 一键并行/串行评测与生成脚本（env.local.sh 已 .gitignore）
 │   ├── run_seed_eval_parallel.sh           # 多 worker 隔离工作区并行评测主入口（推荐）
 │   ├── parallel_eval_helper.py             # 分片调度、结果合并与断点续跑辅助器
+│   ├── export_eval_result.py               # 一键脱敏导出轻量评分结果至 results/v2_1_588/<model_id>/
 │   ├── run_seed_eval.sh                    # 单路串行评测脚本（适合单题排查）
 │   ├── run_seed_generation.sh              # 约束数据集生成脚本
 │   └── env.example.sh                      # 本地环境变量覆盖模板（复制为 env.local.sh 使用）
 ├── docs/                                   # 现行文档
 │   ├── README.md                           # 本项目总览与导航
 │   └── Progress_Report_1210.md             # V2.1 阶段进展与全量 588 双模型实测对比报告
+├── results/v2_1_588/                       # 轻量化多模型评测结果同步区（按精确模型 ID 独立建目录）
 ├── dsh-runs/                               # [.gitignore] 本地运行轨迹与评分报表目录
 └── archive/                                # 【历史归档留存区】旧版生成器/评分器/拆分数据及历史阶段报告
 ```
