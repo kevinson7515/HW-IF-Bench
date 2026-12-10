@@ -36,7 +36,7 @@
 | `deepseek-harness/` | 代码 | Agent Harness 的实现，负责驱动模型、执行工具调用、收集轨迹与工作区快照恢复。 |
 | `dsh-config/` | 配置 | 模型运行补丁（含 `deepseek.patch.yml`、`deepseek-v4.1-flash-1017.patch.yml`、`glm.patch.yml`、`glm-5.3-flash.patch.yml`、`qwen3.8-flash.patch.yml`、`minimax-m3.patch.yml`、`pangu*.patch.yml`），均内置高并发 `retryPolicy` 与可覆盖 `contextWindow`/`maxTokens`。 |
 | `scripts/` | 脚本 | 多路隔离并行评测启动器（`run_seed_eval_parallel.sh` + `parallel_eval_helper.py`）、单路评测脚本（`run_seed_eval.sh`）与生成脚本；本地配置 `scripts/env.local.sh` 已被忽略。 |
-| `docs/` | 文档 | 现行总览（`docs/README.md`）与种子库及数据报告（`docs/seed_library_and_v2_data_report.md`）。 |
+| `docs/` | 文档 | 现行总览（`docs/README.md`）与 V2.1 阶段进展及全量实测对比报告（`docs/Progress_Report_1210.md`）。 |
 | `archive/` | 归档 | 留存历史生成器、旧版评分器、早期拆分数据与历史文档。 |
 
 ---
@@ -163,7 +163,7 @@ bash scripts/run_seed_generation.sh --input-jsonl /path/to/queries.jsonl --with-
 - 通过确定性基线回放过滤送分候选，结合 `seed_pipeline/workflow_seeds.yaml` 构建 100% 反默认的流程、思考与产物约束变体（`S1–S6`，覆盖 Tier A/B/C/D）；
 - 评测期直接复用同一套确定性校验器（`seed_pipeline/verifiers.py`）计算 IF 通过率及各维度衰减曲线。
 
-详细方法论与 588 条定稿数据统计见 [`docs/seed_library_and_v2_data_report.md`](./docs/seed_library_and_v2_data_report.md)。
+详细方法论、47 种约束定义、全量 588 双模型实测对比与后续体系演进见 [`docs/Progress_Report_1210.md`](./docs/Progress_Report_1210.md)。
 
 ---
 
