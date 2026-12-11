@@ -6,20 +6,20 @@
   "groups_path": "benchmark/releases/hw_if_bench_v2_1_588/benchmark_groups_v2_1_588.json",
   "judge_model": "deepseek-v4-pro",
   "tc_ground_truth": "benchmark/tc_ground_truth_98.jsonl",
-  "scored_at": "2026-12-10T04:25:35.342720",
-  "exported_at": "2026-12-10T07:27:52.881387+00:00",
-  "git_commit": "827cfc22",
+  "scored_at": "2026-12-11T02:27:24.041365",
+  "exported_at": "2026-12-11T03:24:03.877674+00:00",
+  "git_commit": "0923ade",
   "overall": {
     "n": 588,
-    "if_pass": 297,
-    "if_rate": 0.5051,
-    "tc_mean": 0.665,
-    "joint_rate": 0.3929
+    "if_pass": 324,
+    "if_rate": 0.551,
+    "tc_mean": 0.7198,
+    "joint_rate": 0.4191
   },
   "run_status_counts": {
-    "failed": 94,
-    "succeeded": 443,
-    "timeout": 51
+    "failed": 73,
+    "succeeded": 484,
+    "timeout": 31
   },
-  "notes": "Completed first full sweep of 588 cases with 443 successful executions, 94 failures, and 51 timeouts. Includes provider and infrastructure failures. Runner upstream 2b0f58e plus local queue changes."
+  "notes": "Full 588 cases rescored after the targeted infrastructure rerun. Rerun: 41 succeeded, 65 failed, 1 timeout (107 cases). Merged: 484 succeeded, 73 failed, 31 timed out. TC judge returned UNKNOWN for one case. Original runner upstream 2b0f58e with the local E2B cleanup and priority scheduling changes."
 }
